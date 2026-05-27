@@ -5,6 +5,7 @@ name := "python_module_09"
 
 
 src-dir := root-dir / "src"
+tools-dir := root-dir / "tools"
 dist-dir := root-dir / "dist"
 stage-dir := dist-dir / name + "_turnin"
 
@@ -24,7 +25,7 @@ run ex:
 
 [group('run')]
 run-all:
-  for f in ex*/*.py; do uv run python "$f"; done
+  for f in {{src-dir}}/ex*/*.py; do uv run python "$f"; printf '\n\n'; done
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # dist
@@ -102,4 +103,19 @@ fclean: clean
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # tools
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+# print sample generated records to stdout
+[group('tools')]
+gen:
+    uv run python {{tools-dir}}/data_generator.py
+
+# write JSON/CSV/Python datasets to generated_data/
+[group('tools')]
+export:
+    cd {{root-dir}} && uv run python {{tools-dir}}/data_exporter.py
+
+# remove generated datasets
+[group('tools')]
+clean-data:
+    rm -rf {{root-dir}}/generated_data
 
