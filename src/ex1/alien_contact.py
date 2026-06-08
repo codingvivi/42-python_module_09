@@ -1,13 +1,13 @@
 import json
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 from typing import Self
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 
-class ContactType(str, Enum):
+class ContactType(StrEnum):
     RADIO = "radio"
     VISUAL = "visual"
     PHYSICAL = "physical"

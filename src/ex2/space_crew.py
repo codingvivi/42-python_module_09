@@ -1,13 +1,13 @@
 import json
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
-from typing import Callable, Self
+from typing import Self
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 
-class Rank(str, Enum):
+class Rank(StrEnum):
     CADET = "cadet"
     OFFICER = "officer"
     LIEUTENANT = "lieutenant"
