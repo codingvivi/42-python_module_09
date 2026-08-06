@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Self
+from typing import Any, Self
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
@@ -39,16 +39,18 @@ class SpaceMission(BaseModel):
     def validate_mission(self) -> Self:
 
         required_rank: tuple[Rank, ...] = (Rank.COMMANDER, Rank.CAPTAIN)
+        experienced = sum(m.years_experience >= 5 for m in self.crew)
         errors: tuple[tuple[bool, str], ...] = (
             (not self.mission_id.startswith("M"), "ID must start with M"),
             (
                 not any(member.rank in required_rank for member in self.crew),
-                f"Crew missing at least one of either: {required_rank}",
+                "Mission must have at least one Commander or Captain",
             ),
             (
                 self.duration_days > 365
-                and sum(m.years_experience >= 5 for m in self.crew) * 2 < len(self.crew),
-                "Long missions (>365 days) need 50% crew with 5+ years experience",
+                and experienced * 2 < len(self.crew),
+                "Long missions (>365 days) need 50% crew "
+                "with 5+ years experience",
             ),
             (
                 not all(m.is_active for m in self.crew),
@@ -57,15 +59,34 @@ class SpaceMission(BaseModel):
         )
         errors_found: tuple[str, ...] = tuple(msg for e, msg in errors if e)
         if errors_found:
-            raise ValueError(": ".join(errors_found))
+            raise ValueError("; ".join(errors_found))
         return self
 
 
-DATA = Path(__file__).resolve().parents[2] / "generated_data"
+def find_data() -> Path:
+    # ex2/ sits under src/ locally but at the repo root once submitted,
+    # so try one dir up first, then one more
+    for parent in Path(__file__).resolve().parents[1:3]:
+        data = parent / "generated_data"
+        if data.is_dir():
+            return data
+    raise FileNotFoundError("generated_data directory not found")
+
+
+def load_first(filename: str) -> dict[str, Any]:
+    records = json.loads((find_data() / filename).read_text())
+    first: dict[str, Any] = records[0]
+    return first
 
 
 def main() -> None:
-    valid = json.loads((DATA / "space_missions.json").read_text())[0]
+    # a missing or corrupt dataset should not dump a traceback
+    try:
+        valid = load_first("space_missions.json")
+    except (OSError, json.JSONDecodeError, IndexError) as e:
+        print(f"Could not load mission data: {e}")
+        return
+
     mission = SpaceMission(**valid)
 
     print("Space Mission Crew Validation")
@@ -112,7 +133,7 @@ def main() -> None:
     print("========================================")
     print("Expected validation error:")
     try:
-        SpaceMission(**invalid)
+        SpaceMission.model_validate(invalid)
     except ValidationError as e:
         print(e)
 

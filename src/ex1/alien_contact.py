@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Self
+from typing import Any, Self
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
@@ -35,24 +35,44 @@ class AlienContact(BaseModel):
             ),
             (
                 self.contact_type == "telepathic" and self.witness_count < 3,
-                "Telepath contact has <3 witnesses",
+                "Telepathic contact requires at least 3 witnesses",
             ),
             (
                 self.signal_strength > 7.0 and not self.message_received,
-                "Signal strenght > 7.0 missing message",
+                "Strong signals (>7.0) must include a received message",
             ),
         )
         errors_found: tuple[str, ...] = tuple(msg for e, msg in errors if e)
         if errors_found:
-            raise ValueError(": ".join(errors_found))
+            raise ValueError("; ".join(errors_found))
         return self
 
 
-DATA = Path(__file__).resolve().parents[2] / "generated_data"
+def find_data() -> Path:
+    # ex1/ sits under src/ locally but at the repo root once submitted,
+    # so try one dir up first, then one more
+    for parent in Path(__file__).resolve().parents[1:3]:
+        data = parent / "generated_data"
+        if data.is_dir():
+            return data
+    raise FileNotFoundError("generated_data directory not found")
+
+
+def load_first(filename: str) -> dict[str, Any]:
+    records = json.loads((find_data() / filename).read_text())
+    first: dict[str, Any] = records[0]
+    return first
 
 
 def main() -> None:
-    valid = json.loads((DATA / "alien_contacts.json").read_text())[0]
+    # a missing or corrupt dataset should not dump a traceback
+    try:
+        valid = load_first("alien_contacts.json")
+        invalid = load_first("invalid_contacts.json")
+    except (OSError, json.JSONDecodeError, IndexError) as e:
+        print(f"Could not load contact data: {e}")
+        return
+
     contact = AlienContact(**valid)
 
     print("Alien Contact Log Validation")
@@ -66,8 +86,6 @@ def main() -> None:
     print(f"Witnesses: {contact.witness_count}")
     print(f"Message: {contact.message_received!r}")
     print()
-
-    invalid = json.loads((DATA / "invalid_contacts.json").read_text())[0]
 
     print("========================================")
     print("Expected validation error:")

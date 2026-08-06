@@ -1,6 +1,7 @@
 import json
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -17,15 +18,34 @@ class SpaceStation(BaseModel):
     notes: str | None = Field(default=None, max_length=200)
 
 
-# get file path, make it absolute, two dirs up, then the actual folder
-DATA = Path(__file__).resolve().parents[2] / "generated_data"
+def find_data() -> Path:
+    # ex0/ sits under src/ locally but at the repo root once submitted,
+    # so try one dir up first, then one more
+    for parent in Path(__file__).resolve().parents[1:3]:
+        data = parent / "generated_data"
+        if data.is_dir():
+            return data
+    raise FileNotFoundError("generated_data directory not found")
 
 
-def main() -> None:
+def load_first(filename: str) -> dict[str, Any]:
     # read_text opens file, reads as string and closes file
     # loads parses string from json into python code
     # [0] gets first station in the returned list
-    valid = json.loads((DATA / "space_stations.json").read_text())[0]
+    records = json.loads((find_data() / filename).read_text())
+    first: dict[str, Any] = records[0]
+    return first
+
+
+def main() -> None:
+    # a missing or corrupt dataset should not dump a traceback
+    try:
+        valid = load_first("space_stations.json")
+        invalid = load_first("invalid_stations.json")
+    except (OSError, json.JSONDecodeError, IndexError) as e:
+        print(f"Could not load station data: {e}")
+        return
+
     station = SpaceStation(**valid)
     print("Space Station Data Validation")
     print("========================================")
@@ -39,7 +59,6 @@ def main() -> None:
     print()
     print("========================================")
     print("Expected validation error:")
-    invalid = json.loads((DATA / "invalid_stations.json").read_text())[0]
     try:
         station = SpaceStation(**invalid)
     except ValidationError as e:

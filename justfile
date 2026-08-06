@@ -34,31 +34,51 @@ run-all:
 # package a release tarball tagged with the given version
 [group('dist')]
 publish tag msg:
-    just dist {{tag}}
-    just tag {{tag}} {{msg}}
+    just dist "{{tag}}"
+    just tag "{{tag}}" "{{msg}}"
     git push origin HEAD:refs/heads/main --tags
-    gh release create {{tag}} {{dist-dir}}/{{name}}_turnin_{{tag}}.tar.gz
+    gh release create "{{tag}}" --notes "{{msg}}" {{dist-dir}}/{{name}}_turnin_{{tag}}.tar.gz
 
 
 # checks then stage + tarball
 [group('dist')]
-dist tag="":
-    just checks-dist
-    just stage
+dist tag="": checks-dist stage
     tar -czf {{dist-dir}}/{{name}}_turnin_{{tag}}.tar.gz -C {{stage-dir}} .
+
+# push 
+[group('dist')]
+submit url msg: checks-dist stage
+    #!/usr/bin/env bash
+    set -euxo pipefail
+    #clone git repo from intra
+    git clone {{url}} intra_repo
+    cp -r intra_repo/.git {{stage-dir}}
+    rm -rf intra_repo
+    # submit project
+    cd {{stage-dir}} 
+    git status 
+    git add --all
+    git status 
+    git commit -m "{{msg}}"
+    git push
+    git status 
+
+
+    
 
 # rsync turnin files
 [group('dist')]
-stage:
+stage: clean
     mkdir -p {{stage-dir}}
-    rsync -vhacP --filter=':- .gitignore' src/ {{stage-dir}}/
+    rsync -vhacP --exclude='.venv' --exclude='__pycache__' \
+        --filter=':- .gitignore' src/ {{stage-dir}}/
 
 
 # create tag for latest commit
 [group('dist')]
 tag name msg:
     #!/usr/bin/env nu
-    if (git tag -l {{name}}| is-empty) {git tag {{name}} -m "{{msg}}"}
+    if (git tag -l "{{name}}" | is-empty) { git tag "{{name}}" -m "{{msg}}" }
 
 # type-check + style
 [group('dist')]
